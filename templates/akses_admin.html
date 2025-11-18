@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Produk Gudang</title>
+  <script src="https://cdn.webix.com/edge/webix.js"></script>
+  <script src="https://kit.fontawesome.com/4838ec01bd.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.webix.com/edge/webix.css">
+  
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: #f8f9fa;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .user-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0;
+      padding: 15px 25px;
+      background: rgba(255, 255, 255, 0.4);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    h2 {
+      color: red;
+      text-align: center;
+      margin: 50px 0;
+    }
+
+    .btn {
+      background-color: #007bff;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.2s ease-in-out;
+    }
+
+    .btn:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <div class="user-info">
+    <div class="left">
+      <span class="role-{{ role }}"><strong>{{ role.upper() }}</strong></span>
+    </div>
+    <div class="center">
+      Selamat datang, <strong>{{ username }}</strong>
+    </div>
+    <div class="right">
+      <a href="{{ url_for('auth_bp.logout') }}" class="btn">Logout</a>
+    </div>
+  </div>
+
+  <script>
+    webix.ready(function(){
+      webix.ui({
+        cols:[
+          {
+            view:"sidebar",
+            id:"side",
+            width:220,
+            data:[
+              {id:"dashboard", value:'<i class="fa-solid fa-house" style="color: #74C0FC;"></i> Dashboard'},
+              {id:"storesuply", value:"<i class='fa-solid fa-truck-fast' style='color: #74C0FC;'></i> Gudang & Pengiriman "},
+              {id:"warehouse", value:' <i class="fa-solid fa-truck" style="color: #74C0FC;"></i> Suplier'},
+              {id:"store", value:'<i class="fa-solid fa-shop" style="color: #74C0FC;"></i> Toko'},
+              {id:"logout", value:'<i class="fa-solid fa-right-from-bracket" style="color: #ff0000;"></i> Logout'}
+            ],
+            on:{
+              onAfterSelect:function(id){
+                const routes = {
+                  "dashboard": "/",
+                  "storesuply": "/store_suply", //Gudang dan pengiriman ke toko
+                  "warehouse": "/gudang", // suplier ke gudang
+                  "store": "/toko", // kelola stok tiap toko
+                  "logout": "{{ url_for('auth_bp.logout') }}"
+                };
+                if (routes[id]){
+                  window.location.href = routes[id];
+                }
+              }
+          }},
+
+          {
+            cols:[
+                  {template:' <h2><i class="fa-solid fa-triangle-exclamation" style="color: #ff0000;"></i> Butuh Akses Admin</h2>', height:70}
+            ]
+          
+
+          }
+          
+        ]
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Produk Gudang</title>
+
+  <script src="https://cdn.webix.com/edge/webix.js"></script>
+  <script src="https://kit.fontawesome.com/4838ec01bd.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.webix.com/edge/webix.css">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: #f8f9fa;
+      overflow-y: hidden;
+    }
+
+    .user-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 25px;
+      background: rgba(255, 255, 255, 0.4);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .btn {
+      background-color: #007bff;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      background-color: #0056b3;
+    }
+
+    .dashboard-card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      text-align: center;
+      padding: 10px;
+    }
+
+    .lowstock-table .webix_cell {
+      background-color: #fff7f7 !important;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="user-info">
+    <div><strong>{{ role.upper() }}</strong></div>
+    <div>Selamat datang, <strong>{{ username }}</strong></div>
+    <div><a href="{{ url_for('auth_bp.logout') }}" class="btn">Logout</a></div>
+  </div>
+
+  <script>
+    webix.ready(function(){
+      webix.ui({
+        cols:[
+          {
+            view:"sidebar",
+            width:220,
+            data:[
+              {id:"dashboard", value:"Dashboard"},
+              {id:"storesuply", value:"Gudang & Pengiriman"},
+              {id:"warehouse", value:"Suplier"},
+              {id:"store", value:"Toko"},
+              {id:"logout", value:"Logout", css:"danger"}
+            ],
+            on:{
+              onAfterSelect:function(id){
+                const r = {
+                  dashboard:"/",
+                  storesuply:"/store_suply",
+                  warehouse:"/gudang",
+                  store:"/toko",
+                  logout:"{{ url_for('auth_bp.logout') }}"
+                };
+                if(r[id]) window.location.href = r[id];
+              }
+            }
+          },
+
+          {
+            view:"scrollview",
+            scroll:"y",
+            body:{
+              rows:[
+
+                { view:"template",
+                  template:"<h1>Dashboard Manajemen Produk Gudang</h1>",
+                  height:60,
+                  borderless:true
+                },
+
+                {
+                  view:"dataview",
+                  id:"dashboard_cards",
+                  height:240,
+                  type:{
+                    width:250, height:200,
+                    template:obj=>`
+                      <div class='dashboard-card'>
+                        <h3>${obj.title}</h3>
+                        <h1 style='color:${obj.color};font-size:46px;'>${obj.value}</h1>
+                        <p>${obj.subtitle}</p>
+                      </div>
+                    `
+                  },
+                  data:[
+                    { id:"total_toko", title:"Total Toko", value:0, color:"#007bff", subtitle:"Toko Terdaftar" },
+                    { id:"total_produk", title:"Total Produk Gudang", value:0, color:"#17a2b8", subtitle:"Item Gudang" },
+                    { id:"low_stock", title:"Low Stock Gudang", value:0, color:"#ffc107", subtitle:"Stok Menipis" }
+                  ],
+                  on:{
+                    onAfterRender:function(){
+                      webix.ajax().get("/api/dashboard_counts").then(res=>{
+                        let c = res.json();
+                        this.updateItem("total_toko",{ value:c.total_toko ?? 0 });
+                        this.updateItem("total_produk",{ value:c.total_produk_gudang ?? 0 });
+                        this.updateItem("low_stock",{ value:c.wh_low_stock ?? 0 });
+                      });
+                    }
+                  }
+                },
+
+                { view:"template",
+                  template:"<h3>Produk Low Stock Gudang</h3>",
+                  type:"header",
+                  height:50
+                },
+
+                {
+                  view:"datatable",
+                  id:"lowStockTable",
+                  css:"lowstock-table",
+                  autoheight:true,
+                  scrollY:true,
+                  columns:[
+                    {id:"_id", header:"ID", fillspace:1},
+                    {id:"title", header:["Judul",{content:"textFilter"}], fillspace:3},
+                    {id:"author", header:["Author",{content:"textFilter"}], fillspace:2},
+                    {id:"category", header:"Kategori", fillspace:2},
+                    {id:"stock_gudang", header:"Sisa Gudang", fillspace:1}
+                  ],
+                  url:"/api/data_gudang/low_stock"
+                },
+
+                { height:40, borderless:true },
+
+                { view:"template",
+                  template:"<h3>Request Produk Dari Toko</h3>",
+                  type:"header",
+                  height:50
+                },
+
+                {
+                  view:"datatable",
+                  autoheight:true,
+                  scrollY:true,
+                  columns:[
+                    {id:"_id", header:"ID", fillspace:1},
+                    {id:"title", header:["Judul",{content:"textFilter"}], fillspace:3},
+                    {id:"author", header:["Author",{content:"textFilter"}], fillspace:2},
+                    {id:"category", header:"Kategori", fillspace:2},
+                    {id:"price", header:"Harga", fillspace:1},
+                    {id:"req", header:"Request", fillspace:1},
+                    {id:"added_at", header:"Tanggal", fillspace:2},
+                    {id:"toko_id", header:"Toko", fillspace:1}
+                  ],
+                  url:"/api/request_data"
+                },
+
+                { height:40 },
+
+                {
+                  cols:[
+                    { view:"template",
+                      template:"<h3>Data Produk Masuk</h3>",
+                      borderless:true
+                    },
+                    {
+                      view:"button",
+                      value:"Konfirmasi",
+                      width:160,
+                      css:"webix_primary",
+                      click:function(){
+                        webix.ajax().del("/api/hapus_produk_masuk", ()=>{
+                          $$("tabel_produk_masuk").clearAll();
+                          $$("tabel_produk_masuk").load("/api/produk_masuk");
+                          webix.message("Konfirmasi berhasil");
+                        });
+                      }
+                    }
+                  ]
+                },
+
+                {
+                  view:"datatable",
+                  id:"tabel_produk_masuk",
+                  autoheight:true,
+                  scrollY:true,
+                  columns:[
+                    {id:"_id", header:"ID", fillspace:1},
+                    {id:"warehouse_id", header:"Gudang", fillspace:1},
+                    {id:"title", header:["Judul",{content:"textFilter"}], fillspace:3},
+                    {id:"author", header:["Author",{content:"textFilter"}], fillspace:2},
+                    {id:"category", header:"Kategori", fillspace:2},
+                    {id:"price", header:"Harga", fillspace:1},
+                    {id:"stock_masuk", header:"Masuk", fillspace:1},
+                    {id:"added_at", header:"Tanggal", fillspace:2}
+                  ],
+                  url:"/api/produk_masuk"
+                },
+
+                { height:40 },
+
+                { view:"template",
+                  template:"<h3>Data Produk Keluar</h3>",
+                  type:"header",
+                  height:50
+                },
+
+                {
+                  view:"datatable",
+                  autoheight:true,
+                  scrollY:true,
+                  columns:[
+                    {id:"_id", header:"ID", fillspace:1},
+                    {id:"title", header:["Judul",{content:"textFilter"}], fillspace:3},
+                    {id:"author", header:["Author",{content:"textFilter"}], fillspace:2},
+                    {id:"category", header:"Kategori", fillspace:2},
+                    {id:"price", header:"Harga", fillspace:1},
+                    {id:"stock_keluar", header:"Keluar", fillspace:1},
+                    {id:"added_at", header:"Tanggal", fillspace:2},
+                    {id:"toko_id", header:"Toko Tujuan", fillspace:2}
+                  ],
+                  url:"/api/produk_keluar"
+                },
+
+                { height:50 }
+              ]
+            }
+          }
+        ]
+      });
+    });
+  </script>
+
+</body>
+</html>

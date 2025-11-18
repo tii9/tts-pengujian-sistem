@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Manajemen Produk Gudang</title>
+
+  <!-- ========== LIBRARY ========== -->
+  <script src="https://cdn.webix.com/edge/webix.js"></script>
+  <link rel="stylesheet" href="https://cdn.webix.com/edge/webix.css">
+  <script src="https://kit.fontawesome.com/4838ec01bd.js" crossorigin="anonymous"></script>
+
+  <!-- ========== STYLING ========== -->
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: #f8f9fa;
+      overflow: hidden;
+    }
+
+    .user-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 25px;
+      background: rgba(255, 255, 255, 0.4);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .btn {
+      background-color: #007bff;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      transition: 0.2s;
+    }
+
+    .btn:hover {
+      background-color: #0056b3;
+    }
+
+    .dashboard-card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      text-align: center;
+      padding: 10px;
+      transition: transform 0.2s ease;
+    }
+
+    .dashboard-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .lowstock-table .webix_cell {
+      background-color: #fff7f7 !important;
+    }
+
+    .lowstock-table .webix_row_select {
+      background-color: #ffeaea !important;
+    }
+
+    .lowstock-table .webix_column > div {
+      color: #d9534f;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ========== USER HEADER ========== -->
+  <div class="user-info">
+    <div><strong>{{ role.upper() }}</strong></div>
+    <div>Selamat datang, <strong>{{ username }}</strong></div>
+    <div><a href="{{ url_for('auth_bp.logout') }}" class="btn">Logout</a></div>
+  </div>
+
+  <!-- ==========================================================
+                       POPUP REQUEST PRODUK
+  ========================================================== -->
+  <script>
+    webix.ready(function(){
+      var popup = webix.ui({
+        view: "window",
+        id: "popup_request",
+        width: 400,
+        position: "center",
+        modal: true,
+
+        head: {
+          view: "toolbar",
+          cols:[
+            { view:"label", label:"Request Produk", align:"center" },
+            { view:"icon", icon:"wxi-close", click:function(){ $$("popup_request").hide(); } }
+          ]
+        },
+
+        body:{
+          view: "form",
+          id: "form_request",
+
+          elements: [
+            {view:"text", label:"Gudang", name:"warehouse_id", value:"wh001", readonly:true},
+            {view:"text", label:"Judul", name:"title", required:true},
+            {view:"richselect", label:"Kategori", name:"category", options:"/api/category", required:true},
+            {view:"text", label:"Author", name:"author", required:true},
+            {view:"text", label:"Harga", name:"price", required:true},
+            {view:"text", label:"Dari Toko", name:"toko_id", required:true},
+            {view:"text", label:"Request", name:"req", required:true},
+
+            {
+              margin:20,
+              cols:[
+                {
+                  view:"button",
+                  value:"Request",
+                  css:"webix_primary",
+                  click:function(){
+                    var values = $$("form_request").getValues();
+                    var form = $$("form_request");
+
+                    if(!form.validate()){
+                      webix.message({ type:"error", text:"Isi Semua Field Dengan Benar", expire:3000 });
+                      return;
+                    }
+
+                    webix.ajax()
+                      .headers({"Content-Type":"application/json"})
+                      .post("/api/req_product", JSON.stringify(values), function(){
+                        webix.message("Data berhasil ditambahkan");
+                        form.clear();
+                        form.setValues({warehouse_id: "wh001"});
+                      });
+
+                    $$("popup_request").hide();
+                  }
+                },
+                {
+                  view:"button", value:"Batal", click:function(){
+                    $$("popup_request").hide();
+                  }
+                }
+              ]
+            }
+          ],
+
+          rules:{
+            title:webix.rules.isNotEmpty,
+            price:v=>v !== "" && !isNaN(v) && Number(v) >= 0,
+            req:v=>v !== "" && Number.isInteger(Number(v)) && Number(v) >= 0
+          }
+        }
+      })
+    });
+  </script>
+
+  <!-- ==========================================================
+                       DASHBOARD & SIDEBAR
+  ========================================================== -->
+  <script>
+    webix.ready(function(){
+      webix.ui({
+        cols:[
+
+          /* ---------- SIDEBAR ---------- */
+          {
+            view:"sidebar",
+            width:220,
+            data:[
+              {id:"dashboard", value:"<i class='fa-solid fa-house'></i> Dashboard"},
+              {id:"storesuply", value:"<i class='fa-solid fa-truck-fast'></i> Gudang & Pengiriman"},
+              {id:"warehouse", value:"<i class='fa-solid fa-truck'></i> Suplier"},
+              {id:"store", value:"<i class='fa-solid fa-shop'></i> Toko"},
+              {id:"logout", value:"<i class='fa-solid fa-right-from-bracket' style='color:#dc3545;'></i> Logout"}
+            ],
+            on:{
+              onAfterSelect:function(id){
+                const routes = {
+                  dashboard: "/", 
+                  storesuply: "/store_suply", 
+                  warehouse: "/gudang",
+                  store: "/toko", 
+                  logout: "{{ url_for('auth_bp.logout') }}"
+                };
+                if (routes[id]) window.location.href = routes[id];
+              }
+            }
+          },
+
+          /* ---------- MAIN CONTENT ---------- */
+          {
+            view:"scrollview",
+            scroll:"y",
+            body:{
+              rows:[
+
+                /* ---------- TITLE ---------- */
+                { view:"template", template:"<h1>Dashboard Manajemen Produk Gudang</h1>", height:70, borderless:true },
+
+                /* ---------- DASHBOARD CARDS ---------- */
+                {
+                  view:"dataview",
+                  id:"dashboard_cards",
+                  height:240,
+                  type:{
+                    width:250, height:200,
+                    template:obj=>`
+                      <div class='dashboard-card'>
+                        <h3>${obj.title}</h3>
+                        <h1 style='color:${obj.color};font-size:48px;'>${obj.value}</h1>
+                        <p>${obj.subtitle || ""}</p>
+                      </div>
+                    `
+                  },
+                  data:[
+                    { id:"total_toko", title:"Total Toko", value:0, color:"#007bff", subtitle:"Toko Terdaftar" },
+                    { id:"total_produk", title:"Total Produk Gudang", value:0, color:"#17a2b8", subtitle:"Total Item Gudang" },
+                    { id:"low_stock", title:"Low Stock Toko", value:0, color:"#ffc107", subtitle:"Perlu Re-Stok" }
+                  ],
+                  on:{
+                    onAfterRender:function(){
+                      const view = $$("dashboard_cards");
+                      webix.ajax().get("/api/dashboard_counts").then(res=>{
+                        const counts = res.json();
+                        view.updateItem("total_toko",{ value:counts.total_toko ?? 0 });
+                        view.updateItem("total_produk",{ value:counts.total_produk_gudang ?? 0 });
+                        view.updateItem("low_stock",{ value:counts.total_low_stock ?? 0 });
+                      });
+                    }
+                  }
+                },
+
+                /* ---------- LOW STOCK TABLE ---------- */
+                { view:"template", template:"<h3>Daftar Produk Low Stock</h3>", type:"header", borderless:true, height:60 },
+
+                {
+                  view:"datatable",
+                  id:"lowStockTable",
+                  autoheight:true,
+                  scrollY:true,
+                  css:"lowstock-table",
+                  select:"row",
+                  columns:[
+                    {id:"_id", header:"ID", fillspace:1},
+                    {id:"title", header:["Judul Buku",{content:"textFilter"}], fillspace:3},
+                    {id:"author", header:["Author",{content:"textFilter"}], fillspace:2},
+                    {id:"category", header:"Kategori", fillspace:2},
+                    {id:"stock_toko", header:"Sisa Stok", fillspace:1, css:"stock-cell"},
+                    {id:"toko_id", header:"Dari Toko", fillspace:1}
+                  ],
+                  url:"/api/produk_toko/data/low_stock",
+                  on:{
+                    onAfterLoad:function(){
+                      if(!this.count())
+                        webix.message({ type:"info", text:"Semua stok aman", expire:3000 });
+                    },
+                    onAfterSelect:function(id){
+                      const item = this.getItem(id);
+                      $$("popup_request").show();
+                      $$("form_request").setValues({
+                        warehouse_id:"wh001",
+                        title:item.title,
+                        category:item.category,
+                        author:item.author,
+                        price:item.price,
+                        toko_id:item.toko_id,
+                        req:""
+                      });
+                    }
+                  }
+                },
+
+                /* ---------- PRODUK KELUAR ---------- */
+                { height:60, view:"template", template:"", borderless:true },
+
+                {
+                  cols:[
+                    { 
+                      view:"template", 
+                      template:"<h3 style='margin:0;'>Data Produk Keluar</h3>", 
+                      borderless:true 
+                    },
+                    { 
+                      view:"button", 
+                      value:"Konfirmasi", 
+                      width:170, 
+                      height:35,
+                      css:"webix_primary",
+                      click:function(){
+                        webix.ajax()
+                          .del("/api/hapus_produk_keluar", function(){
+                            $$("produkKeluarTable").clearAll();
+                            $$("produkKeluarTable").load("/api/produk_keluar");
+                            webix.message("Konfirmasi Berhasil");
+                          });
+                      }
+                    }
+                  ]
+                },
+
+                /* ---------- TABEL PRODUK MASUK---------- */
+                {
+                  view:"datatable",
+                  id:"produkKeluarTable",
+                  autoheight:true,
+                  scrollY:false,
+                  columns:[
+                    {id:"title", header:["Judul Buku",{content:"textFilter"}], fillspace:2},
+                    {id:"category", header:"Kategori", fillspace:2},
+                    {id:"price", header:"Harga", fillspace:1},
+                    {id:"stock_keluar", header:"Jumlah Keluar", fillspace:1},
+                    {id:"added_at", header:"Tanggal", fillspace:2},
+                    {id:"toko_id", header:"Toko Tujuan", fillspace:1}
+                  ],
+                  url:"/api/produk_keluar"
+                },
+
+                { height:60, view:"template", template:"", borderless:true }
+              ]
+            }
+          }
+        ]
+      });
+    });
+  </script>
+</body>
+</html>

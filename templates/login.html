@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <title>Login</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- ========== LIBRARY ========== -->
+    <link rel="stylesheet" href="https://cdn.webix.com/edge/webix.css" />
+    <script src="https://cdn.webix.com/edge/webix.js"></script>
+  </head>
+
+  <!-- ==========================================================
+                       BODY SECTION
+========================================================== -->
+  <body>
+    <script>
+      webix.ready(function () {
+        webix.ui({
+          rows: [
+            { gravity: 1 },
+
+            /* ---------- FORM LOGIN ---------- */
+            {
+              cols: [
+                { gravity: 1 },
+
+                {
+                  view: "form",
+                  id: "f",
+                  width: 320,
+                  elementsConfig: { labelWidth: 90 },
+                  elements: [
+                    { template: "Login", type: "header" },
+
+                    /* --- Input Username --- */
+                    {
+                      view: "text",
+                      name: "username",
+                      label: "Username",
+                      required: true,
+                      value: "",
+                      id: "input-username",
+                    },
+
+                    /* --- Input Password --- */
+                    {
+                      view: "text",
+                      name: "password",
+                      label: "Password",
+                      type: "password",
+                      required: true,
+                      value: "",
+                      id: "input-password",
+                    },
+
+                    /* --- Tombol Masuk --- */
+                    {
+                      margin: 8,
+                      cols: [
+                        {
+                          view: "button",
+                          id: "btnLogin",
+                          value: "Masuk",
+                          css: "webix_primary",
+                          click: async function () {
+                            const form = $$("f");
+                            if (!form.validate()) {
+                              webix.message({
+                                type: "error",
+                                text: "Isi semua field",
+                                expire: 3000,
+                              });
+                              return;
+                            }
+
+                            const { username, password } = form.getValues();
+
+                            try {
+                              const res = await webix
+                                .ajax()
+                                .headers({ "Content-Type": "application/json" })
+                                .post(
+                                  "/api/login",
+                                  JSON.stringify({ username, password })
+                                );
+
+                              const data = res.json(); // { success, message, role }
+
+                              if (data && data.success) {
+                                webix.message({
+                                  type: "success",
+                                  text: "Login berhasil",
+                                });
+
+                                // Redirect sesuai role (sementara sama semua)
+                                if (data.role === "admin")
+                                  window.location.href = "/";
+                                else window.location.href = "/";
+                              } else {
+                                webix.message({
+                                  type: "error",
+                                  text: (data && data.message) || "Login gagal",
+                                });
+                              }
+                            } catch (e) {
+                              webix.message({
+                                type: "error",
+                                text: "Gagal terhubung ke server",
+                              });
+                            }
+                          },
+                        },
+                      ],
+                    },
+                  ],
+
+                  /* --- Validasi Form --- */
+                  rules: {
+                    username: webix.rules.isNotEmpty,
+                    password: webix.rules.isNotEmpty,
+                  },
+                },
+
+                { gravity: 1 },
+              ],
+            },
+
+            { gravity: 1 },
+          ],
+        });
+      });
+    </script>
+  </body>
+</html>

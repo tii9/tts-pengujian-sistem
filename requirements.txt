@@ -1,0 +1,11 @@
+
+gunicorn
+eventlet
+Flask
+pymongo
+dnspython
+PyJWT
+Werkzeug
+bcrypt
+passlib
+pytest

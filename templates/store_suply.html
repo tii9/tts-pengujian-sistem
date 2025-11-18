@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Produk Gudang</title>
+
+  <script src="https://cdn.webix.com/edge/webix.js"></script>
+  <script src="https://kit.fontawesome.com/4838ec01bd.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.webix.com/edge/webix.css">
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: #f8f9fa;
+    }
+
+    .user-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 25px;
+      background: rgba(255, 255, 255, 0.4);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    h1 {
+      color: #333;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .btn {
+      background-color: #007bff;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.2s ease-in-out;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="user-info">
+    <div class="left">
+      <span><strong>{{ role.upper() }}</strong></span>
+    </div>
+    <div class="center">
+      Selamat datang, <strong>{{ username }}</strong>
+    </div>
+    <div class="right">
+      <a href="{{ url_for('auth_bp.logout') }}" class="btn">Logout</a>
+    </div>
+  </div>
+
+  <script>
+    webix.ready(function(){
+      var popup = webix.ui({
+        view: "window",
+        id: "my_suply_popup",
+        width: 400,
+        position: "center",
+        modal: true,
+
+        head: { view:"toolbar", cols:[ { view:"label", label:"Kirim Produk" } ] },
+
+        body:{
+          view: "form",
+          id: "form_suply_store_produk",
+          elements: [
+            { view:"text", label:"Gudang", name:"warehouse_id", value:"wh001", readonly:true },
+            { view:"text", label:"ID", name:"_id", readonly:true },
+            { view:"text", label:"Judul", name:"title", readonly:true },
+            { view:"richselect", label:"Kategori", name:"category", options:"/api/category", readonly:true },
+            { view:"text", label:"Author", name:"author", readonly:true },
+            { view:"text", label:"Harga", name:"price", readonly:true },
+
+            /* tetap stock karena supply_to_store masih pakai stock */
+            { view:"text", label:"QTY", name:"qty", required:true },
+
+            { view:"combo", label:"Kirim ke-", name:"toko_id", options:"/api/toko" },
+
+            {
+              margin:20,
+              cols:[
+                {
+                  view:"button",
+                  value:"Kirim",
+                  css:"webix_primary",
+                  click:function(){
+                    var values = $$("form_suply_store_produk").getValues();
+                    var form = $$("form_suply_store_produk");
+
+                    if(!form.validate()){
+                      webix.message({ type:"error", text:"Isi Semua Field Dengan Benar" });
+                      return;
+                    }
+
+                    webix.confirm({
+                      text:"Yakin mau Kirim?",
+                      callback:function(res){
+                        if(res){
+                          webix.ajax()
+                            .headers({"Content-type":"application/json"})
+                            .post("/api/suply_to_store/"+values._id, JSON.stringify(values), function(){
+                              $$("mytable").clearAll();
+                              $$("mytable").load("/api/stock_gudang");
+                              webix.message("Produk Berhasil Dikirim");
+                            });
+                        }
+                      }
+                    });
+
+                    $$("my_suply_popup").hide();
+                    $$("mytable").unselectAll();
+                  }
+                },
+                { view:"button", value:"Batal", click:function(){
+                    $$("my_suply_popup").hide();
+                    $$("mytable").unselectAll();
+                }}
+              ]
+            }
+          ],
+
+          rules:{
+            qty:v => v !== "" && Number(v) > 0
+          }
+        }
+      });
+    });
+  </script>
+
+
+  <script>
+    webix.ready(function(){
+      webix.ui({
+        cols:[
+
+          /* SIDEBAR */
+          {
+            view:"sidebar",
+            id:"side",
+            width:220,
+            data:[
+              {id:"dashboard", value:'Dashboard'},
+              {id:"storesuply", value:"Gudang & Pengiriman"},
+              {id:"warehouse", value:'Suplier'},
+              {id:"store", value:'Toko'},
+              {id:"logout", value:'Logout'}
+            ],
+            on:{
+              onAfterSelect:function(id){
+                const routes = {
+                  "dashboard": "/",
+                  "storesuply": "/store_suply",
+                  "warehouse": "/gudang",
+                  "store": "/toko",
+                  "logout": "{{ url_for('auth_bp.logout') }}"
+                };
+                if (routes[id]) window.location.href = routes[id];
+              }
+            }
+          },
+
+          /* MAIN CONTENT */
+          {
+            gravity:5,
+            rows:[
+
+              { template:"<h1>🏪 Suplier & Stok Gudang</h1>", height:70, borderless:true },
+
+              /* REQUEST PRODUK */
+              { view:"template", template:"<h3>Request Produk Dari Toko</h3>", type:"header", height:"70" },
+
+              {
+                view:"datatable",
+                id:"req_table",
+                autoheight:true,
+                scrollY:true,
+                columns:[
+                  {id:"_id", header:"ID", fillspace:1},
+                  {id:"title", header:["Judul",{content:"textFilter"}], fillspace:3},
+                  {id:"author", header:["Author",{content:"textFilter"}], fillspace:2},
+                  {id:"category", header:"Kategori", fillspace:2},
+                  {id:"price", header:"Harga", fillspace:1},
+
+                  /* stock → req */
+                  {id:"req", header:"Request", fillspace:1},
+
+                  {id:"added_at", header:"Request Pada", fillspace:2},
+                  {id:"toko_id", header:"Toko", fillspace:1}
+                ],
+                url:"/api/request_data"
+              },
+
+              { height:40 },
+
+              /* PRODUK DI GUDANG */
+              {
+                view:"template",
+                template:"<strong>Daftar Produk di Gudang</strong>",
+                type:"header"
+              },
+
+              {
+                view:"datatable",
+                id:"mytable",
+                autoheight:true,
+                select:"row",
+                scrollY:true,
+                columns:[
+                  {id:"_id", header:"ID", fillspace:1},
+                  {id:"warehouse_id", header:"Gudang", fillspace:1},
+                  {id:"title", header:["Judul",{content:"textFilter"}], fillspace:3},
+                  {id:"author", header:["Author",{content:"textFilter"}], fillspace:2},
+                  {id:"category", header:"Kategori", fillspace:2},
+                  {id:"price", header:"Harga", fillspace:1},
+                  {id:"stock_gudang", header:"Total Stok", fillspace:1},
+                  {id:"added_at", header:"Ditambahkan Pada", fillspace:2}
+                ],
+                url:"/api/stock_gudang",
+
+                on:{
+                  onAfterSelect:function(id){
+                    const item = this.getItem(id);
+                    $$("form_suply_store_produk").setValues(item);
+                    $$("my_suply_popup").show();
+                  }
+                }
+              },
+
+              { height:60 }
+            ]
+          }
+        ]
+      });
+    });
+  </script>
+
+</body>
+</html>

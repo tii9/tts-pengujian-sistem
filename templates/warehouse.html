@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Produk Gudang</title>
+
+  <!-- LIBRARY -->
+  <script src="https://cdn.webix.com/edge/webix.js"></script>
+  <script src="https://kit.fontawesome.com/4838ec01bd.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="https://cdn.webix.com/edge/webix.css">
+
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: #f8f9fa;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .user-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 25px;
+      background: rgba(255, 255, 255, 0.4);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    h1 {
+      color: #333;
+      text-align: center;
+      margin: 20px 0;
+    }
+
+    .btn {
+      background-color: #007bff;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      transition: background-color 0.2s ease-in-out;
+    }
+
+    .btn:hover {
+      background-color: #0056b3;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- HEADER -->
+  <div class="user-info">
+    <div><strong>{{ role.upper() }}</strong></div>
+    <div>Selamat datang, <strong>{{ username }}</strong></div>
+    <div><a href="{{ url_for('auth_bp.logout') }}" class="btn">Logout</a></div>
+  </div>
+
+  <!-- POPUP TAMBAH -->
+  <script>
+    webix.ready(function(){
+      webix.ui({
+        view: "window",
+        id: "popup_add",
+        width: 400,
+        position: "center",
+        modal: true,
+        head:{
+          view:"toolbar",
+          cols:[
+            { view:"label", label:"Kirim Produk", align:"center" },
+            { view:"icon", icon:"wxi-close", click:function(){ $$("popup_add").hide(); } }
+          ]
+        },
+        body:{
+          view:"form",
+          id:"form_add",
+          elements:[
+            { view:"text", label:"Gudang", name:"warehouse_id", value:"wh001", readonly:true },
+            { view:"text", label:"Judul", name:"title", required:true },
+            { view:"text", label:"Kategori", name:"category", required:true},
+            { view:"text", label:"Author", name:"author", required:true },
+            { view:"text", label:"Harga", name:"price", required:true },
+            { view:"text", label:"Stok", name:"stock", required:true },
+
+            { margin:20, cols:[
+              { view:"button", value:"Simpan", css:"webix_primary", click:function(){
+                  var f = $$("form_add");
+                  var v = f.getValues();
+
+                  if(!f.validate()){
+                    webix.message({ type:"error", text:"Isi semua field dengan benar" });
+                    return;
+                  }
+
+                  webix.ajax()
+                    .headers({"Content-Type":"application/json"})
+                    .post("/api/products", JSON.stringify(v), function(){
+                      $$("table_gudang").clearAll();
+                      $$("table_gudang").load("/api/stock_gudang");
+                      webix.message("Data berhasil ditambahkan");
+                      f.clear();
+                      f.setValues({ warehouse_id:"wh001" });
+                    });
+
+                  $$("popup_add").hide();
+                }
+              },
+              { view:"button", value:"Batal", click:function(){ $$("popup_add").hide(); } }
+            ]}
+          ],
+          rules:{
+            title:webix.rules.isNotEmpty,
+            price:v => v !== "" && !isNaN(v) && Number(v)>=0,
+            stock:v => v !== "" && Number.isInteger(Number(v)) && Number(v)>=0
+          }
+        }
+      });
+    });
+  </script>
+
+  <!-- POPUP EDIT/HAPUS -->
+  <script>
+    webix.ready(function(){
+      webix.ui({
+        view:"window",
+        id:"popup_edit",
+        width:400,
+        position:"center",
+        modal:true,
+        head:{ view:"toolbar", cols:[ { view:"label", label:"Edit / Hapus Produk", align:"center" } ] },
+
+        body:{
+          view:"form",
+          id:"form_edit",
+          elements:[
+            { view:"text", label:"Gudang", name:"warehouse_id", readonly:true },
+            { view:"text", label:"ID", name:"_id", readonly:true },
+            { view:"text", label:"Judul", name:"title", required:true },
+            { view:"richselect", label:"Kategori", name:"category", options:"/api/category", required:true },
+            { view:"text", label:"Author", name:"author", required:true },
+            { view:"text", label:"Harga", name:"price", required:true },
+            { view:"text", label:"Stok", name:"stock_gudang", required:true },
+
+            { margin:20, cols:[
+
+              /* Hapus */
+              {
+                view:"button",
+                value:"Hapus",
+                css:"webix_danger",
+                click:function(){
+                  var v = $$("form_edit").getValues();
+                  var f = $$("form_edit");
+
+                  if(!f.validate()){
+                    webix.message({ type:"error", text:"Isi semua field dengan benar" });
+                    return;
+                  }
+
+                  webix.confirm({
+                    text:"Yakin mau hapus?",
+                    callback:function(res){
+                      if(res){
+                        webix.ajax()
+                          .del("/api/products/"+v._id, function(){
+                            $$("table_gudang").clearAll();
+                            $$("table_gudang").load("/api/stock_gudang");
+                            webix.message("Data berhasil dihapus");
+                          });
+                      }
+                    }
+                  });
+
+                  $$("popup_edit").hide();
+                  $$("table_gudang").unselectAll();
+                }
+              },
+
+              /* Update */
+              {
+                view:"button",
+                value:"Update",
+                css:"webix_primary",
+                click:function(){
+                  var v = $$("form_edit").getValues();
+                  var f = $$("form_edit");
+
+                  if(!f.validate()){
+                    webix.message({ type:"error", text:"Isi semua field" });
+                    return;
+                  }
+
+                  webix.ajax()
+                    .headers({"Content-Type":"application/json"})
+                    .put("/api/products/"+v._id, JSON.stringify(v), function(){
+                      $$("table_gudang").clearAll();
+                      $$("table_gudang").load("/api/stock_gudang");
+                      webix.message("Data berhasil diupdate");
+                      f.clear();
+                    });
+
+                  $$("popup_edit").hide();
+                  $$("table_gudang").unselectAll();
+                }
+              },
+
+              /* Batal */
+              { view:"button", value:"Batal", click:function(){
+                  $$("popup_edit").hide();
+                  $$("table_gudang").unselectAll();
+                }
+              }
+            ]}
+          ],
+          rules:{
+            title:webix.rules.isNotEmpty,
+            price:v => v!=="" && !isNaN(v) && Number(v)>=0,
+            stock_gudang:v => v!=="" && Number.isInteger(Number(v)) && Number(v)>=0
+          }
+        }
+      });
+    });
+  </script>
+
+  <!-- MAIN LAYOUT -->
+  <script>
+    webix.ready(function(){
+      webix.ui({
+        cols:[
+
+          /* Sidebar */
+          {
+            view:"sidebar",
+            width:220,
+            data:[
+              {id:"dashboard", value:"Dashboard"},
+              {id:"storesuply", value:"Gudang & Pengiriman"},
+              {id:"warehouse", value:"Suplier"},
+              {id:"store", value:"Toko"},
+              {id:"logout", value:"Logout"}
+            ],
+            on:{
+              onAfterSelect:function(id){
+                const r={
+                  "dashboard":"/",
+                  "storesuply":"/store_suply",
+                  "warehouse":"/gudang",
+                  "store":"/toko",
+                  "logout":"{{ url_for('auth_bp.logout') }}"
+                };
+                if(r[id]) window.location.href=r[id];
+              }
+            }
+          },
+
+          /* Content */
+          {
+            gravity:5,
+            rows:[
+
+              { template:"<h1>Suplier & Stok Gudang</h1>", height:70, borderless:true },
+
+              {
+                view:"scrollview",
+                scroll:"y",
+                body:{
+                  rows:[
+
+                    { view:"form", padding:10, elements:[
+                      { cols:[
+                          { view:"button", value:"Kirim Produk Ke Gudang", css:"webix_primary",
+                            click:function(){ $$("popup_add").show(); }
+                          }
+                        ]}
+                    ]},
+
+                    { view:"template", template:"<strong>Daftar Produk di Gudang</strong>", type:"header" },
+
+                    /* TABLE */
+                    {
+                      view:"datatable",
+                      id:"table_gudang",
+                      select:"row",
+                      autoheight:true,
+                      columns:[
+                        {id:"_id", header:"ID", fillspace:1},
+                        {id:"warehouse_id", header:"Gudang", fillspace:1},
+                        {id:"title", header:"Judul", fillspace:3},
+                        {id:"author", header:"Author", fillspace:2},
+                        {id:"category", header:"Kategori", fillspace:2},
+                        {id:"price", header:"Harga", fillspace:1},
+                        {id:"stock_gudang", header:"Stok", fillspace:1},
+                        {id:"added_at", header:"Ditambahkan Pada", fillspace:2}
+                      ],
+                      url:"/api/stock_gudang",
+
+                      on:{
+                        onAfterSelect:function(id){
+                          const item=this.getItem(id);
+                          $$("popup_edit").show();
+                          $$("form_edit").setValues(item);
+                        }
+                      }
+                    },
+
+                    { height:60 }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      });
+    });
+  </script>
+
+</body>
+</html>
